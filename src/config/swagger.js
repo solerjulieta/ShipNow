@@ -143,6 +143,43 @@ spec.paths = {
             responses: { 200: success('Credenciales válidas'), 400: error('Faltan email o contraseña'), 500: error('Error interno; la implementación actual no asigna un status específico al código INVALID_CREDENTIALS') }
         }
     },
+    '/user/{uid}/documents': {
+        parameters: [pathParam('uid', 'ID del usuario')],
+        post: {
+            tags: ['Users'],
+            summary: 'Cargar documento de usuario',
+            description: 'Acepta PDF, JPG o PNG de hasta 5 MB. Tipos de documento permitidos: identity, license, other.',
+            requestBody: {
+                required: true,
+                content: { 'multipart/form-data': { schema: {
+                    type: 'object',
+                    required: ['document', 'documentType'],
+                    properties: {
+                        document: { type: 'string', format: 'binary', description: 'Archivo PDF, JPG o PNG (máximo 5 MB).' },
+                        documentType: { type: 'string', enum: ['identity', 'license', 'other'], description: 'Tipo de documento.' }
+                    }
+                } } }
+            },
+            responses: { 200: success('Documento asociado al usuario'), 400: error('Archivo faltante, tipo/tamaño/campo o tipo de documento inválido'), 404: error('Usuario no encontrado'), 500: error('Error al guardar metadatos') }
+        }
+    },
+    '/deliveries/{did}/proof': {
+        parameters: [pathParam('did', 'ID de la entrega')],
+        post: {
+            tags: ['Deliveries'],
+            summary: 'Cargar comprobante de entrega',
+            description: 'Acepta PDF, JPG o PNG de hasta 5 MB.',
+            requestBody: {
+                required: true,
+                content: { 'multipart/form-data': { schema: {
+                    type: 'object',
+                    required: ['proof'],
+                    properties: { proof: { type: 'string', format: 'binary', description: 'Comprobante PDF, JPG o PNG (máximo 5 MB).' } }
+                } } }
+            },
+            responses: { 200: success('Comprobante asociado a la entrega'), 400: error('Archivo faltante, tipo, tamaño o campo inválido'), 404: error('Entrega no encontrada'), 500: error('Error al guardar metadatos') }
+        }
+    },
     '/user/{uid}': {
         parameters: [pathParam('uid', 'ID del usuario')],
         get: { tags: ['Users'], summary: 'Obtener usuario', responses: { 200: success('Usuario encontrado'), 404: error('Usuario no encontrado'), 500: error('Error interno') } },

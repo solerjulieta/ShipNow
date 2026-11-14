@@ -118,6 +118,51 @@ El `total` se calcula en el servidor; no se envía en el body.
 
 Estados documentados por el modelo/servicio: `pending`, `assigned`, `in_transit`, `delivered`. Las transiciones de estado están restringidas por las reglas del servicio. Prioridades: `low`, `normal`, `high`.
 
+### Carga de archivos — documentos y comprobantes
+
+La carga se realiza con Multer mediante una configuración centralizada en `src/middlewares/upload.middleware.js`. Los archivos se almacenan en el servidor y MongoDB conserva únicamente sus metadatos.
+
+**Configuración actual**
+
+- Tamaño máximo: **5 MB por archivo**.
+- Formatos admitidos: **PDF (`application/pdf`), JPG (`image/jpeg`) y PNG (`image/png`)**.
+- Se permite un archivo por petición.
+- Los nombres físicos se generan con timestamp, número aleatorio y extensión original.
+- Las carpetas se crean automáticamente: `uploads/documents/` y `uploads/proofs/`.
+- `uploads/` está excluida de Git mediante `.gitignore`; los archivos cargados no deben subirse al repositorio.
+
+**Endpoints**
+
+| Método | Ruta | Campo de archivo | Campos adicionales |
+|---|---|---|---|
+| POST | `/user/:uid/documents` | `document` | `documentType`: `identity`, `license` u `other` |
+| POST | `/deliveries/:did/proof` | `proof` | No requiere campos adicionales |
+
+Ambos endpoints reciben `multipart/form-data`.
+
+Ejemplo de documento de usuario con cURL:
+
+```bash
+curl -X POST http://localhost:8080/api/user/ID_USUARIO/documents \
+  -F "documentType=identity" \
+  -F "document=@./dni.pdf"
+```
+
+Ejemplo de comprobante de entrega:
+
+```bash
+curl -X POST http://localhost:8080/api/deliveries/ID_ENTREGA/proof \
+  -F "proof=@./comprobante.pdf"
+```
+
+El endpoint de documentos verifica que exista el usuario y que `documentType` pertenezca a los valores permitidos. El endpoint de comprobantes verifica que exista la entrega asociada. Si falla la asociación en base de datos, se intenta eliminar el archivo físico para evitar archivos huérfanos.
+
+Los metadatos almacenados incluyen nombre original, nombre generado, ruta relativa, MIME type, tamaño en bytes y fecha de carga. Los documentos de usuario incluyen además `documentType`. Estos datos quedan embebidos en `User.documents` y `Delivery.proofs`; el contenido binario no se guarda en MongoDB.
+
+Los errores de archivo utilizan el contrato centralizado (`status`, `code`, `message`, `details`). Se contemplan archivo requerido, tipo no permitido, tamaño excedido, campo inesperado, tipo de documento inválido, entidad inexistente y fallo al persistir los metadatos.
+
+La documentación de ambos endpoints está disponible en Swagger (`/api/docs`) como `multipart/form-data`.
+
 ### Mocks — `/mocks`
 
 Los endpoints de previsualización generan datos simulados y no los insertan en MongoDB. El parámetro `qty` es opcional, por defecto vale `5` y debe ser un entero entre `1` y `50`.
@@ -215,7 +260,7 @@ El script configura `NODE_ENV=test`, carga `tests/setup.js`, inicia MongoDB en m
 - **Orders:** listado, creación con cliente de prueba, consulta por ID, datos incompletos y pedido inexistente.
 - **Deliveries:** actualización válida de estado y rechazo de un estado inválido.
 - **Mocks:** previsualización de usuarios, repartidores, pedidos y entregas; inserción controlada con `/mocks/seed`; cantidades inválidas.
-- **Logger:** respuesta del endpoint técnico y niveles informados.
+- **Logger:** respuesta del endpoint técnico y niveles informados.\n- **Carga de archivos:** documento de usuario, archivo faltante, tipo de documento inválido, comprobante de entrega y entrega inexistente.
 - **Swagger:** acceso a la interfaz de documentación en `/api/docs/`.
 - **Rutas inexistentes:** respuesta 404 con el contrato estándar de error.
 

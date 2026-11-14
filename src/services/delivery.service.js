@@ -1,4 +1,7 @@
 import DeliveryRepository from '../repositories/delivery.repository.js'
+import fs from 'node:fs/promises'
+import logger from '../config/logger.js'
+import { FileRequiredError, FileSaveError } from '../errors/index.js'
 import UserRepository from '../repositories/user.repository.js'
 import {
     ValidationError,
@@ -103,6 +106,29 @@ class DeliveryService {
 
         return this.deliveryRepository.update(deliveryId, { priority })
     }
+
+    async addProof(id, file){
+        try { await this.getDeliveryById(id) } catch(error) { if(file?.path) await fs.unlink(file.path).catch(() => {}); throw error }
+        if(!file) throw new FileRequiredError()
+        const metadata = {
+            originalName: file.originalname,
+            generatedName: file.filename,
+            path: `uploads/proofs/${file.filename}`,
+            mimeType: file.mimetype,
+            size: file.size,
+            uploadedAt: new Date()
+        }
+        try {
+            const updatedDelivery = await this.deliveryRepository.addProof(id, metadata)
+            if(!updatedDelivery) throw new Error('No se pudo actualizar la entrega.')
+            logger.info('Comprobante asociado a entrega', { deliveryId: id, originalName: file.originalname })
+            return updatedDelivery
+        } catch(error) {
+            await fs.unlink(file.path).catch(() => {})
+            logger.error('Error al registrar comprobante de entrega', { deliveryId: id, error: error.message })
+            throw new FileSaveError()
+        }
+    }    
 
     async getByDriver(driverId){
         const driver = await this.userRepository.findById(driverId)

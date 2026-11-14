@@ -1,4 +1,8 @@
 import bcrypt from 'bcryptjs'
+import fs from 'node:fs/promises'
+import logger from '../config/logger.js'
+import { DOCUMENT_TYPES } from '../middlewares/upload.middleware.js'
+import { FileRequiredError, InvalidDocumentTypeError, FileSaveError } from '../errors/index.js'
 import UserRepository from '../repositories/user.repository.js'
 import { ValidationError, UserNotFoundError, DuplicateEmailError, InvalidCredentialsError } from '../errors/index.js'
 import { USER_ROLES, HTTP_STATUS } from '../constants/index.js'
@@ -86,6 +90,34 @@ class UserService {
 
         return this.userRepository.update(id, allowedData)
     }
+
+    async addDocument(id, file, documentType){
+        try { await this.getUserById(id) } catch(error) { if(file?.path) await fs.unlink(file.path).catch(() => {}); throw error }
+        if(!file) throw new FileRequiredError()
+        if(!DOCUMENT_TYPES.includes(documentType)){
+            await fs.unlink(file.path).catch(() => {})
+            throw new InvalidDocumentTypeError(documentType, DOCUMENT_TYPES)
+        }
+        const metadata = {
+            originalName: file.originalname,
+            generatedName: file.filename,
+            path: `uploads/documents/${file.filename}`,
+            mimeType: file.mimetype,
+            size: file.size,
+            documentType,
+            uploadedAt: new Date()
+        }
+        try {
+            const updatedUser = await this.userRepository.addDocument(id, metadata)
+            if(!updatedUser) throw new Error('No se pudo actualizar el usuario.')
+            logger.info('Documento asociado a usuario', { userId: id, originalName: file.originalname, documentType })
+            return updatedUser
+        } catch(error) {
+            await fs.unlink(file.path).catch(() => {})
+            logger.error('Error al registrar documento de usuario', { userId: id, error: error.message })
+            throw new FileSaveError()
+        }
+    }    
 
     async delete(id){
         await this.getUserById(id)

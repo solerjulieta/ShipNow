@@ -57,3 +57,12 @@ export const login = async (req, res, next) => {
         next(error)
     }
 }
+
+export const uploadUserDocument = async (req, res, next) => {
+    try {
+        const user = await userService.addDocument(req.params.uid, req.file, req.body.documentType)
+        res.status(HTTP_STATUS.OK).json({ status: 'success', message: 'Documento cargado y asociado al usuario.', data: user })
+    } catch (error) {
+        next(error)
+    }
+}

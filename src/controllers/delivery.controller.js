@@ -56,3 +56,12 @@ export const getDeliveriesByDriver = async (req, res, next) => {
         next(error)
     }
 }
+
+export const uploadDeliveryProof = async (req, res, next) => {
+    try {
+        const delivery = await deliveryService.addProof(req.params.did, req.file)
+        res.status(HTTP_STATUS.OK).json({ status: 'success', message: 'Comprobante cargado y asociado a la entrega.', data: delivery })
+    } catch (error) {
+        next(error)
+    }
+}
