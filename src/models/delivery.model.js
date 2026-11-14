@@ -31,6 +31,17 @@ const deliverySchema = new mongoose.Schema(
         deliveredAt: {
             type: Date,
             default: null
+        },
+        proofs: {
+            type: [{
+                originalName: { type: String, required: true },
+                generatedName: { type: String, required: true },
+                path: { type: String, required: true },
+                mimeType: { type: String, required: true },
+                size: { type: Number, required: true },
+                uploadedAt: { type: Date, default: Date.now }
+            }],
+            default: []
         }
     }, 
     { timestamps: true } 
