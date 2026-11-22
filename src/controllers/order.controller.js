@@ -6,7 +6,7 @@ const orderService = new OrderService()
 export const getOrders = async (req, res, next) => {
     try {
         const orders = await orderService.findAll(req.query)
-        res.status(HTTP_STATUS.OK).json({ status: 'success', data: orders })
+        res.status(HTTP_STATUS.OK).json({ status: 'success', data: orders.items, pagination: orders.pagination })
     } catch (error) {
         next(error)
     }

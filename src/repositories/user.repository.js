@@ -2,10 +2,14 @@ import { isValidId } from '../utils/isValidId.js'
 import User from '../models/user.model.js'
 
 export default class UserRepository {
-    async findAll(filter = {}){
-        return User.find(filter).select('-password').sort({ createdAt: -1 })
+    async findAll(filter = {}, { limit = 20, skip = 0 } = {}){
+        return User.find(filter).select('-password').sort({ createdAt: -1 }).skip(skip).limit(limit)
     }
 
+    async count(filter = {}){
+        return User.countDocuments(filter)
+    }
+    
     async findById(id){
         if(!isValidId(id)) return null
         return User.findById(id).select('-password')

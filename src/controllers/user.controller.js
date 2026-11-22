@@ -6,7 +6,7 @@ const userService = new UserService()
 export const getUsers = async (req, res, next) => {
     try {
         const users = await userService.findAll(req.query)
-        res.status(HTTP_STATUS.OK).json({ status: 'success', data: users })
+        res.status(HTTP_STATUS.OK).json({ status: 'success', data: users.items, pagination: users.pagination })
     } catch (error) {
         next(error)
     }

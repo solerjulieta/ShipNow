@@ -6,7 +6,7 @@ const deliveryService = new DeliveryService()
 export const getDeliveries = async (req, res, next) => {
     try {
         const deliveries = await deliveryService.findAll(req.query)
-        res.status(HTTP_STATUS.OK).json({ status: 'success', data: deliveries })
+        res.status(HTTP_STATUS.OK).json({ status: 'success', data: deliveries.items, pagination: deliveries.pagination })
     } catch (error) {
         next(error)
     }
@@ -50,8 +50,8 @@ export const updatePriority = async (req, res, next) => {
 
 export const getDeliveriesByDriver = async (req, res, next) => {
     try {
-        const deliveries = await deliveryService.getByDriver(req.params.driverId)
-        res.status(HTTP_STATUS.OK).json({ status: 'success', data: deliveries })        
+        const deliveries = await deliveryService.getByDriver(req.params.driverId, req.query)
+        res.status(HTTP_STATUS.OK).json({ status: 'success', data: deliveries.items, pagination: deliveries.pagination })        
     } catch (error) {
         next(error)
     }

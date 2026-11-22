@@ -26,13 +26,22 @@ class DeliveryService {
         this.userRepository = new UserRepository()
     }
 
+    getPagination(query = {}) {
+        const page = Math.max(1, Number.parseInt(query.page, 10) || 1)
+        const requestedLimit = Number.parseInt(query.limit, 10) || 20
+        const limit = Math.min(100, Math.max(1, requestedLimit))
+        return { page, limit, skip: (page - 1) * limit }
+    }
+
     async findAll(query = {}){
         const filter = {}
         if(query.status) filter.status = query.status
         if(query.driver) filter.driver = query.driver
         if(query.priority) filter.priority = query.priority
 
-        return this.deliveryRepository.findAll(filter)
+        const { page, limit, skip } = this.getPagination(query)
+        const [items, total] = await Promise.all([this.deliveryRepository.findAll(filter, { limit, skip }), this.deliveryRepository.count(filter)])
+        return { items, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } }
     }
 
     async getDeliveryById(id){
@@ -130,14 +139,20 @@ class DeliveryService {
         }
     }    
 
-    async getByDriver(driverId){
+    async getByDriver(driverId, query = {}){
         const driver = await this.userRepository.findById(driverId)
 
         if(!driver){
             throw new UserNotFoundError(driverId)
         }
 
-        return this.deliveryRepository.findByDriver(driverId)
+        const { page, limit, skip } = this.getPagination(query)
+        const filter = { driver: driverId }
+        const [items, total] = await Promise.all([
+            this.deliveryRepository.findAll(filter, { limit, skip }),
+            this.deliveryRepository.count(filter)
+        ])
+        return { items, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } }
     }
 }
 

@@ -12,12 +12,21 @@ class OrderService {
         this.deliveryRepository = new DeliveryRepository()
     }
 
+    getPagination(query = {}) {
+        const page = Math.max(1, Number.parseInt(query.page, 10) || 1)
+        const requestedLimit = Number.parseInt(query.limit, 10) || 20
+        const limit = Math.min(100, Math.max(1, requestedLimit))
+        return { page, limit, skip: (page - 1) * limit }
+    }
+
     async findAll(query = {}){
         // Traducimos lo que viene por querystring a un filtro de base de datos
         const filter = {}
         if(query.customer) filter.customer = query.customer
 
-        return this.orderRepository.findAll(filter)
+        const { page, limit, skip } = this.getPagination(query)
+        const [items, total] = await Promise.all([this.orderRepository.findAll(filter, { limit, skip }), this.orderRepository.count(filter)])
+        return { items, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } }
     }
 
     async getOrderById(id){

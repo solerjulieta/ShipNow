@@ -24,19 +24,18 @@ const logFormat = winston.format.combine(
     winston.format.errors({ stack: true }),
     winston.format.printf(({ timestamp, level, message, stack, ...metadata }) => {
         const extra = Object.keys(metadata).length ? ` ${JSON.stringify(metadata)}` : ''
-        return `${timestamp} [${level}] ${message}${stack ? `\n${stack}` : ''}${extra}`
+        return `${timestamp} [${level}] ${message}${stack ? `
+${stack}` : ''}${extra}`
     })
 )
 
-const isProduction = config.nodeEnv === 'production'
-
 const logger = winston.createLogger({
     levels: customLevels,
-    level: isProduction ? 'info' : 'debug',
+    level: config.logLevel,
     format: logFormat,
     transports: [
         new winston.transports.Console({
-            level: isProduction ? 'info' : 'debug'
+            level: config.logLevel
         }),
         // El nivel error incluye error y fatal por la jerarquía customLevels.
         // Winston rota estos archivos por tamaño y conserva hasta cinco archivos.

@@ -12,11 +12,20 @@ class UserService {
         this.userRepository = new UserRepository()
     }
 
+    getPagination(query = {}) {
+        const page = Math.max(1, Number.parseInt(query.page, 10) || 1)
+        const requestedLimit = Number.parseInt(query.limit, 10) || 20
+        const limit = Math.min(100, Math.max(1, requestedLimit))
+        return { page, limit, skip: (page - 1) * limit }
+    }    
+
     async findAll(query = {}){
         const filter = {}
         if(query.role) filter.role = query.role
 
-        return this.userRepository.findAll(filter)
+        const { page, limit, skip } = this.getPagination(query)
+        const [items, total] = await Promise.all([this.userRepository.findAll(filter, { limit, skip }), this.userRepository.count(filter)])
+        return { items, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } }
     }
 
     async getUserById(id){

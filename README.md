@@ -260,7 +260,8 @@ El script configura `NODE_ENV=test`, carga `tests/setup.js`, inicia MongoDB en m
 - **Orders:** listado, creación con cliente de prueba, consulta por ID, datos incompletos y pedido inexistente.
 - **Deliveries:** actualización válida de estado y rechazo de un estado inválido.
 - **Mocks:** previsualización de usuarios, repartidores, pedidos y entregas; inserción controlada con `/mocks/seed`; cantidades inválidas.
-- **Logger:** respuesta del endpoint técnico y niveles informados.\n- **Carga de archivos:** documento de usuario, archivo faltante, tipo de documento inválido, comprobante de entrega y entrega inexistente.
+- **Logger:** respuesta del endpoint técnico y niveles informados.
+- **Carga de archivos:** documento de usuario, archivo faltante, tipo de documento inválido, comprobante de entrega y entrega inexistente.
 - **Swagger:** acceso a la interfaz de documentación en `/api/docs/`.
 - **Rutas inexistentes:** respuesta 404 con el contrato estándar de error.
 
@@ -273,3 +274,106 @@ No se requiere una instancia local ni Atlas para ejecutar los tests: `mongodb-me
 El setup establece `NODE_ENV=test`, `PORT=0` y `JWT_SECRET` con valores exclusivos de testing. Si se desea personalizarlos, se puede crear `.env.test` a partir de `.env.test.example`; este archivo está excluido de Git. No se debe configurar aquí la URI de desarrollo: la suite la reemplaza por la URI temporal en memoria.
 
 La aplicación Express se exporta desde `app.js` y el levantamiento del servidor permanece en `server.js`, por lo que Supertest puede importar la aplicación sin abrir un puerto manualmente.
+
+## Performance, preparación para producción y Docker (Módulo 8)
+
+### Listados y control de resultados
+
+Los listados de usuarios (`GET /api/user`), pedidos (`GET /api/orders`) y entregas (`GET /api/deliveries` y `GET /api/deliveries/driver/:driverId`) están paginados en base de datos. Admiten:
+
+- `page`: página solicitada, desde `1` (por defecto).
+- `limit`: cantidad por página, `20` por defecto y máximo `100`.
+- Filtros existentes: usuarios por `role`; pedidos por `customer`; entregas por `status`, `driver` y `priority`.
+
+Ejemplo: `GET /api/orders?page=2&limit=10`. La respuesta conserva `data` como array e incorpora `pagination` con `page`, `limit`, `total` y `totalPages`. Los repositorios aplican `skip` y `limit` en MongoDB, y la cuenta se obtiene con `countDocuments` usando el mismo filtro.
+
+Los mocks de previsualización mantienen un máximo de 50 registros por petición. El body JSON y los formularios URL-encoded tienen un límite de 1 MB.
+
+### Archivos y uploads
+
+Multer limita cada archivo a 5 MB, permite un único archivo por petición y restringe el MIME declarado a PDF, JPEG o PNG. Los errores de tamaño, tipo y campo se convierten al esquema centralizado de errores. Se comprueba además la entidad antes de asociar los metadatos y se elimina el archivo si falla esa asociación.
+
+Los archivos se guardan fuera del repositorio, en `/tmp/shipnow-uploads` por defecto. Se puede definir `UPLOADS_DIR` para elegir otro directorio (por ejemplo, un volumen persistente montado en Docker); MongoDB conserva metadatos, no el binario. La carpeta `uploads/` histórica también está ignorada por Git y excluida de la imagen Docker. Este almacenamiento local no debe considerarse permanente ni compartido entre réplicas: para producción se debe montar un volumen persistente con permisos adecuados o migrar a almacenamiento de objetos. Los uploads no se versionan ni se incluyen en la imagen.
+
+### Variables de entorno y validación al inicio
+
+La configuración se centraliza en `src/config/env.config.js`. La aplicación valida al importar la configuración que existan `PORT`, `NODE_ENV`, `MONGODB_URI` y `JWT_SECRET`; también valida el rango del puerto y que el entorno sea `development`, `test` o `production`. Si falta una variable crítica o es inválida, el proceso falla al inicio con un mensaje identificable.
+
+| Variable | Uso |
+|---|---|
+| `PORT` | Puerto HTTP (8080 por defecto en `.env.example`; en testing se usa 0) |
+| `NODE_ENV` | `development`, `test` o `production` |
+| `MONGODB_URI` | URI de conexión a MongoDB |
+| `JWT_SECRET` | Secreto reservado para la integración de JWT; JWT todavía no está implementado |
+| `LOG_LEVEL` | Nivel Winston (`fatal`, `error`, `warning`, `info`, `http`, `debug`); por defecto `debug` en desarrollo y `info` en producción |
+| `EXTERNAL_SERVICE_URL` | URL opcional para integraciones externas futuras; actualmente no hay un servicio externo consumido por la API |
+| `UPLOADS_DIR` | Directorio externo para almacenar binarios; por defecto `/tmp/shipnow-uploads` |
+
+Crear `.env` a partir de `.env.example` y reemplazar los valores de ejemplo. Nunca subir `.env`, credenciales, secretos, `node_modules`, logs, uploads ni coverage al repositorio. `.env.test.example` documenta el entorno de pruebas; la suite crea su propia base MongoDB en memoria y configura `MONGODB_URI` durante el setup.
+
+### Health check
+
+`GET /api/health` devuelve `status`, `environment`, `uptime` (segundos) y `timestamp` ISO 8601. No devuelve URI de MongoDB, secretos, credenciales ni configuración interna.
+
+### Criterio de endpoints internos en producción
+
+- **Mocks (`/api/mocks`) y logger test (`/api/logger-test`):** se montan únicamente cuando `NODE_ENV` no es `production`. En producción responden como rutas inexistentes (404). Se evita así exponer la inserción de datos de prueba y la generación deliberada de logs.
+- **Swagger (`/api/docs`):** permanece habilitado también en producción para facilitar la consulta de la API. En un despliegue real puede protegerse detrás de autenticación o limitarse por red si la política operativa lo requiere.
+
+### Ejecución local por entorno
+
+Desarrollo:
+
+```bash
+cp .env.example .env
+# Editar .env con URI y secreto propios
+npm install
+npm run dev
+```
+
+Producción local:
+
+```bash
+NODE_ENV=production PORT=8080 MONGODB_URI='mongodb://...' JWT_SECRET='reemplazar' LOG_LEVEL=info npm start
+```
+
+En Windows PowerShell, configurar esas variables con `$env:NOMBRE='valor'` antes de ejecutar `npm start`.
+
+### Tests
+
+```bash
+npm install
+npm test
+```
+
+Mocha, Chai y Supertest ejecutan la suite contra MongoDB Memory Server. No se requiere levantar manualmente MongoDB ni iniciar el servidor HTTP. Para tests se recomienda copiar `.env.test.example` a `.env.test` sólo si se necesitan ajustes locales; el setup establece los valores de test faltantes.
+
+### Docker
+
+Requisitos: Docker Engine/Desktop y una instancia MongoDB accesible desde el contenedor. Desde la raíz del proyecto:
+
+Construir la imagen:
+
+```bash
+docker build -t shipnow-api:latest .
+```
+
+Ejecutar pasando las variables desde un archivo externo (crear un archivo local, por ejemplo `.env.docker`, con `PORT`, `NODE_ENV=production`, `MONGODB_URI` y `JWT_SECRET`):
+
+```bash
+docker run --name shipnow-api --env-file .env.docker -p 8080:8080 shipnow-api:latest
+```
+
+El puerto interno expuesto es `8080`; el mapeo `-p 8080:8080` publica la API en `http://localhost:8080`. `MONGODB_URI` debe apuntar a una base accesible desde el contenedor (no usar `localhost` para una base que corre en el host; usar `host.docker.internal` en Docker Desktop o el nombre del servicio en una red Docker). `PORT` debe coincidir con el puerto publicado dentro del contenedor.
+
+Comprobaciones:
+
+```bash
+curl http://localhost:8080/api/health
+curl http://localhost:8080/api/docs/
+curl http://localhost:8080/api/user?limit=5
+```
+
+Para conservar archivos fuera del ciclo de vida del contenedor, montar un volumen y configurar `UPLOADS_DIR` apuntando a su ruta. Por ejemplo, agregar `-e UPLOADS_DIR=/var/lib/shipnow/uploads -v shipnow_uploads:/var/lib/shipnow/uploads` al comando `docker run`. Los logs se escriben en consola y en `logs/error.log`; en producción conviene centralizar la salida estándar del contenedor. `uploads/` es almacenamiento local transitorio en esta entrega: si se monta un volumen, debe ser persistente, respaldado y compartido si se ejecutan varias réplicas. No se copian `.env`, `.git`, `node_modules`, logs, uploads, coverage ni temporales a la imagen gracias a `.dockerignore`.
+
+El contenedor ejecuta `npm start` (`node server.js`), conecta MongoDB antes de abrir el puerto y termina con código de error si falla la conexión o la configuración crítica.

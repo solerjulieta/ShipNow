@@ -127,7 +127,7 @@ const error = (description = 'La solicitud no pudo procesarse') => ({
 spec.paths = {
     '/user': {
         get: {
-            tags: ['Users'], summary: 'Listar usuarios', description: 'Lista usuarios; admite filtro opcional por rol.',
+            tags: ['Users'], summary: 'Listar usuarios', description: 'Lista usuarios paginados. Admite role, page (por defecto 1) y limit (por defecto 20, máximo 100).',
             parameters: [{ name: 'role', in: 'query', required: false, schema: { type: 'string', enum: ['customer', 'driver', 'admin', 'store'] } }],
             responses: { 200: success('Lista de usuarios'), 500: error('Error interno') }
         },

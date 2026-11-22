@@ -1,12 +1,12 @@
 .env
+.env.*
+!.env.example
+!.env.test.example
 node_modules/
 *.log
 .DS_Store
 logs/
-npm-debug.log*
-
-# Testing
-.env.test
-
-# Carpeta uploads (Multer)
 uploads/
+coverage/
+.nyc_output/
+npm-debug.log*

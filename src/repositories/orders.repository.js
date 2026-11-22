@@ -3,11 +3,15 @@ import Order from '../models/orders.models.js'
 
 export default class OrderRepository {
     // El populate del cliente nunca trae el password: la proyección está fija acá.
-    async findAll(filter = {}){
+    async findAll(filter = {}, { limit = 20, skip = 0 } = {}){
         return Order.find(filter)
             .populate('customer', 'firstName lastName email')
             .populate('delivery')
-            .sort({ createdAt: -1 })
+            .sort({ createdAt: -1 }).skip(skip).limit(limit)
+    }
+
+    async count(filter = {}){
+        return Order.countDocuments(filter)
     }
 
     async findById(id){
