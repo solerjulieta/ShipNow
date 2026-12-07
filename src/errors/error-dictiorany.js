@@ -33,13 +33,13 @@ export const ERROR_DICTIONARY = Object.freeze({
         statusCode: HTTP_STATUS.CONFLICT,
         message: 'Ya existe un usuario con ese email.'
     },
-    [ERROR_CODES.DUPLICATE_CREDENTIALS]: {
-        statusCode: HTTP_STATUS.UNAUTHORIZED,
-        message: 'Email o contraseña incorrectos.'
+    [ERROR_CODES.INVALID_ROLE]: {
+        statusCode: HTTP_STATUS.BAD_REQUEST,
+        message: 'El rol indicado no es válido.'
     },
     [ERROR_CODES.INVALID_CREDENTIALS]: {
         statusCode: HTTP_STATUS.UNAUTHORIZED,
-        message: 'El rol indicado no es válido.'
+        message: 'Email o contraseña incorrectos.'
     },
     [ERROR_CODES.ORDER_LOCKED]: {
         statusCode: HTTP_STATUS.CONFLICT,

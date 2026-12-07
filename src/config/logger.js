@@ -29,24 +29,32 @@ ${stack}` : ''}${extra}`
     })
 )
 
+const transports = [
+    new winston.transports.File({
+        filename: path.join(logsDirectory, 'combined.log'),
+        level: config.logLevel,
+        maxsize: 5 * 1024 * 1024,
+        maxFiles: 5,
+        tailable: true
+    }),
+    new winston.transports.File({
+        filename: path.join(logsDirectory, 'error.log'),
+        level: 'error',
+        maxsize: 5 * 1024 * 1024,
+        maxFiles: 5,
+        tailable: true
+    })
+]
+
+if (config.nodeEnv === 'development') {
+    transports.push(new winston.transports.Console({ level: config.logLevel }))
+}
+
 const logger = winston.createLogger({
     levels: customLevels,
     level: config.logLevel,
     format: logFormat,
-    transports: [
-        new winston.transports.Console({
-            level: config.logLevel
-        }),
-        // El nivel error incluye error y fatal por la jerarquía customLevels.
-        // Winston rota estos archivos por tamaño y conserva hasta cinco archivos.
-        new winston.transports.File({
-            filename: path.join(logsDirectory, 'error.log'),
-            level: 'error',
-            maxsize: 5 * 1024 * 1024,
-            maxFiles: 5,
-            tailable: true
-        })
-    ],
+    transports,
     exitOnError: false
 })
 

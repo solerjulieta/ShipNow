@@ -3,11 +3,12 @@ import fs from 'node:fs'
 import path from 'path'
 import { fileURLToPath } from 'node:url'
 import logger from '../config/logger.js'
+import { config } from '../config/index.js'
 import { FileTypeNotAllowedError, FileTooLargeError, UploadFieldError  } from '../errors/index.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
-const uploadsRoot = path.resolve(process.env.UPLOADS_DIR || '/tmp/shipnow-uploads')
-const MAX_FILE_SIZE = 5 * 1024 * 1024
+const uploadsRoot = path.resolve(config.uploadsDir)
+const MAX_FILE_SIZE = config.uploadMaxFileSize
 export const DOCUMENT_TYPES = Object.freeze(['identity', 'license', 'other'])
 const allowedMimeTypes = [
     'application/pdf',

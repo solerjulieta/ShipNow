@@ -10,7 +10,7 @@ const options = {
         },
         servers: [
             {
-                url: 'http://localhost:8080',
+                url: 'http://localhost:8080/api',
                 description: 'Servidor local'
             }
         ],
@@ -19,7 +19,8 @@ const options = {
             { name: 'Orders', description: 'Gestión de pedidos' },
             { name: 'Deliveries', description: 'Gestión de entregas' },
             { name: 'Mocks', description: 'Previsualización e inserción de datos de prueba' },
-            { name: 'Logger', description: 'Herramienta técnica para validar el registro de logs' }
+            { name: 'Logger', description: 'Herramienta técnica para validar el registro de logs' },
+            { name: 'Health', description: 'Estado y disponibilidad de la API' }
         ],
                 components: {
             schemas: {
@@ -267,7 +268,33 @@ spec.paths = {
             },
             responses: { 201: { description: 'Datos insertados', content: { 'application/json': { schema: { type: 'object', properties: { insertados: { type: 'integer' }, coleccion: { type: 'string' } } } } } }, 400: error('Cantidad o colección inválidas'), 500: error('Error interno') } }
     },
-    '/loggerTest': {
+    '/health': {
+        get: {
+            tags: ['Health'],
+            summary: 'Comprobar estado de la API',
+            description: 'Devuelve el estado del proceso, el entorno, el tiempo activo y la fecha de consulta.',
+            responses: {
+                200: {
+                    description: 'API disponible',
+                    content: {
+                        'application/json': {
+                            schema: {
+                                type: 'object',
+                                required: ['status', 'environment', 'uptime', 'timestamp'],
+                                properties: {
+                                    status: { type: 'string', example: 'ok' },
+                                    environment: { type: 'string', enum: ['development', 'test', 'production'] },
+                                    uptime: { type: 'integer', example: 120 },
+                                    timestamp: { type: 'string', format: 'date-time' }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    },
+    '/logger-test': {
         get: {
             tags: ['Logger'],
             summary: 'Validar niveles del logger',

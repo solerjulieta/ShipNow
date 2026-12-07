@@ -2,11 +2,17 @@ import { isValidId } from '../utils/isValidId.js'
 import Delivery from '../models/delivery.model.js'
 
 export default class DeliveryRepository {
-    async findAll(filter = {}){
+    async findAll(filter = {}, { limit = 20, skip = 0 } = {}){
         return Delivery.find(filter)
             .populate('order')
             .populate('driver', 'firstName lastName email')
             .sort({ createdAt: -1 })
+            .skip(skip)
+            .limit(limit)
+    }
+
+    async count(filter = {}){
+        return Delivery.countDocuments(filter)
     }
 
     async findById(id){
