@@ -1,6 +1,8 @@
 import { expect } from 'chai'
 import request from 'supertest'
 import fs from 'node:fs/promises'
+import path from 'node:path'
+import { uploadsRoot, MAX_FILE_SIZE } from '../src/middlewares/upload.middleware.js'
 import app from '../app.js'
 import { cleanDatabase, createCustomer, createOrder } from './helpers.js'
 
@@ -26,7 +28,36 @@ describe('Carga de documentos y comprobantes', function(){
             size: pdf.length
         })
         expect(res.body.data.documents[0].path).to.match(/^uploads\/documents\//)
-        await fs.unlink(res.body.data.documents[0].path).catch(() => {})
+        await fs.unlink(path.join(uploadsRoot, 'documents', res.body.data.documents[0].generatedName)).catch(() => {})
+    })
+
+    it('rechaza tipos MIME no permitidos', async function () {
+        const user = await createCustomer()
+        const res = await request(app)
+            .post(`/api/user/${user._id}/documents`)
+            .field('documentType', 'identity')
+            .attach('document', Buffer.from('ejecutable'), {
+                filename: 'archivo.exe',
+                contentType: 'application/x-msdownload'
+            })
+            .expect(400)
+
+        expect(res.body).to.include({ status: 'error', code: 'FILE_TYPE_NOT_ALLOWED' })
+    })
+
+    it('rechaza archivos que superan el límite configurado', async function () {
+        const user = await createCustomer()
+        const oversizedFile = Buffer.alloc(MAX_FILE_SIZE + 1, 'a')
+        const res = await request(app)
+            .post(`/api/user/${user._id}/documents`)
+            .field('documentType', 'identity')
+            .attach('document', oversizedFile, {
+                filename: 'grande.pdf',
+                contentType: 'application/pdf'
+            })
+            .expect(400)
+
+        expect(res.body).to.include({ status: 'error', code: 'FILE_TOO_LARGE' })
     })
 
     it('rechaza la carga cuando falta el archivo', async function(){
@@ -66,6 +97,6 @@ describe('Carga de documentos y comprobantes', function(){
         expect(res.body.status).to.equal('success')
         expect(res.body.data.proofs).to.have.length(1)
         expect(res.body.data.proofs[0].originalName).to.equal('entrega.pdf')
-        await fs.unlink(res.body.data.proofs[0].path).catch(() => {})
+        await fs.unlink(path.join(uploadsRoot, 'proofs', res.body.data.proofs[0].generatedName)).catch(() => {})
     })
 })

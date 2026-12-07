@@ -33,6 +33,22 @@ describe('Orders', function(){
         expect(res.body.details).to.be.an('object')
     })
 
+    it('PUT /api/orders/:oid actualiza un pedido pendiente y recalcula el total', async function () {
+        const customer = await createCustomer()
+        const { order } = await createOrder(customer._id)
+        const res = await request(app)
+            .put(`/api/orders/${order._id}`)
+            .send({
+                deliveryAddress: 'Nueva dirección 456, Córdoba',
+                items: [{ name: 'Monitor', quantity: 3, price: 12000 }]
+            })
+            .expect(200)
+
+        expect(res.body.status).to.equal('success')
+        expect(res.body.data.deliveryAddress).to.equal('Nueva dirección 456, Córdoba')
+        expect(res.body.data.total).to.equal(36000)
+    })
+
     it('GET /api/orders/:oid consulta el pedido por ID', async function () {
         const customer = await createCustomer()
         const { order } = await createOrder(customer._id)

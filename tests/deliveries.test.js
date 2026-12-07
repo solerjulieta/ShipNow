@@ -6,6 +6,16 @@ import { cleanDatabase, createCustomer, createOrder } from './helpers.js'
 describe('Deliveries - actualización de estado', function(){
     beforeEach(cleanDatabase)
 
+    it('GET /api/deliveries devuelve entregas paginadas', async function () {
+        const customer = await createCustomer()
+        await createOrder(customer._id)
+        const res = await request(app).get('/api/deliveries?page=1&limit=10').expect(200)
+
+        expect(res.body.status).to.equal('success')
+        expect(res.body.data).to.be.an('array').with.length(1)
+        expect(res.body.pagination).to.include({ page: 1, limit: 10, total: 1, totalPages: 1 })
+    })
+
     it('PATCH /api/deliveries/:did/status actualiza una transición válida', async function(){
         const customer = await createCustomer()
         const { delivery } = await createOrder(customer._id)
